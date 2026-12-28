@@ -66,9 +66,9 @@ button:disabled { background:#d5dde6; border-color:#d5dde6; color:#46566a; curso
 .recibo div + div { border-top:1px solid #d5dde6; }
 .recibo dt { color:var(--apoio); font-size:15px; }
 .recibo dd { margin:0; font-weight:600; }
-.recibo div:first-child dd { color:var(--verde); font-size:28px; font-weight:800; }
+.com-protocolo div:first-child dd { color:var(--verde); font-size:28px; font-weight:800; }
 .contato { margin:20px 0 0; }
-.contato a { color:var(--azul); font-weight:600; }
+.contato a, .proximo a { color:var(--azul); font-weight:600; }
 #mensagem { margin:18px 0 0; font-weight:600; color:var(--verde); }
 #mensagem:empty { display:none; }
 #mensagem.falha { color:var(--erro); }

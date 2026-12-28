@@ -74,6 +74,7 @@ const REGRAS = {
     funcao: v => v || !noConselho() ? '' : 'Escolha a função.',
     'outra-funcao': v => v.length > 1 || !outraFuncao() ? '' : 'Escreva a sua função.',
     trabalho: v => v.length > 1 || tipoEscolhido() !== 'nenhum' ? '' : 'Informe onde você trabalha.',
+    'municipio-estadual': v => v || tipoEscolhido() !== 'estadual' ? '' : 'Escolha o município.',
     nascimento: v => nascimentoValido(v) ? '' : 'Informe uma data de nascimento válida.',
     sexo: v => v ? '' : 'Escolha uma das opções.',
     etnia: v => v ? '' : 'Escolha uma das opções.',
@@ -189,6 +190,16 @@ function atualizarFuncao() {
     el('bloco-outra-funcao').hidden = el('funcao').value !== 'Outro';
 }
 
+/** Quem é do conselho estadual informa o município na etapa do cadastro. */
+function prepararMunicipioEstadual() {
+    const lista = el('municipio-estadual');
+    el('bloco-municipio-estadual').hidden = dados.tipo !== 'estadual';
+    if (lista.dataset.uf === dados.conselho) return;
+    lista.dataset.uf = dados.conselho;
+    const nomes = dados.conselho === 'DF' ? ['Brasília'] : MUNICIPIOS[dados.conselho] || [];
+    preencherLista(lista, 'Selecione o município', nomes.map(nome => [nome, nome]));
+}
+
 function atualizarMunicipios() {
     const uf = el('uf').value;
     preencherLista(el('municipio'), uf ? 'Selecione o município' : 'Escolha antes o estado',
@@ -232,8 +243,12 @@ async function simularApi(pedido) {
     if (pedido.acao === 'verificarCodigo' && pedido.codigo !== '123456') {
         throw new Error('Código incorreto. Confira e tente novamente.');
     }
-    if (pedido.acao !== 'concluir') return { sucesso: true };
-    return { sucesso: true, nova: true, protocolo: 'EXEMPLO-0001' };
+    const aluno = pedido.dados.email === 'aluno@exemplo.com';
+    if (pedido.acao !== 'concluir') return { sucesso: true, resultado: aluno ? 'aluno' : 'novo' };
+    if (aluno) return { sucesso: true, resultado: 'atualizado' };
+    let andamento = 'registrada';
+    if (pedido.dados.tipo === 'estadual') andamento = pedido.dados.conselho === 'RS' ? 'analise' : 'acesso';
+    return { sucesso: true, resultado: 'inscrito', andamento, protocolo: 'EXEMPLO-0001' };
 }
 
 // ==========================================
@@ -311,21 +326,74 @@ function lerDados() {
 
 function descreverVinculo(d) {
     if (d.tipo === 'nenhum') return [['Local de trabalho', d.trabalho]];
+    const linhas = [];
     const conselho = d.tipo === 'estadual'
         ? nomeConselho(d.conselho)
         : `Conselho Municipal de Educação, ${d.municipio} (${d.uf})`;
-    return [['Conselho', conselho], ['Função', d.funcao]];
+    linhas.push(['Conselho', conselho]);
+    if (d.tipo === 'estadual') linhas.push(['Município', el('municipio-estadual').value]);
+    linhas.push(['Função', d.funcao]);
+    return linhas;
 }
 
-function mostrarSucesso(resposta) {
-    el('titulo-sucesso').textContent = resposta.nova ? 'Inscrição confirmada' : 'Você já está inscrito(a)';
-    el('texto-sucesso').textContent = resposta.nova
-        ? 'Guarde o número do protocolo.'
-        : 'Já existe uma inscrição com estes dados. Este é o protocolo dela.';
-    const linhas = [['Protocolo', resposta.protocolo]];
-    if (resposta.nova) {
+const ORIENTACAO_AVA =
+    'Para entrar no AVA Moodle do IFAP, use o seu CPF, só com números, como usuário. ' +
+    'Se não conseguir acessar, entre em contato pelo e-mail abaixo.';
+
+/** Textos da tela final. As chaves de andamento vêm da API. */
+const FINAIS = {
+    acesso: {
+        titulo: 'Inscrição confirmada',
+        aviso: 'Aguarde a confirmação do seu cadastro',
+        texto: 'Sua inscrição ainda será cadastrada no sistema do curso do IFAP. Em breve você receberá ' +
+            'um e-mail com a confirmação e os dados de acesso ao Moodle. Confira também a caixa de spam.'
+    },
+    analise: {
+        titulo: 'Inscrição recebida',
+        aviso: 'Sua inscrição está em análise',
+        texto: 'As vagas do seu estado estão preenchidas no momento. Avisaremos pelo e-mail informado ' +
+            'quando houver uma resposta.'
+    },
+    registrada: {
+        titulo: 'Inscrição recebida!',
+        aviso: 'Seus dados foram registrados',
+        texto: 'Entraremos em contato pelo e-mail informado quando houver novidades sobre o seu acesso ao curso.'
+    },
+    atualizado: {
+        titulo: 'Dados atualizados',
+        intro: 'Recebemos a atualização do seu cadastro.',
+        aviso: 'Você já é aluno(a) do curso',
+        texto: ORIENTACAO_AVA,
+        ava: true
+    },
+    alunoOutrosDados: {
+        titulo: 'Você já tem cadastro',
+        intro: 'O CPF ou o e-mail informado já é de um aluno do curso, mas os dois não correspondem ao mesmo cadastro.',
+        aviso: 'Não foi possível atualizar seus dados por aqui',
+        texto: 'Entre em contato pelo e-mail abaixo para corrigir o cadastro. ' + ORIENTACAO_AVA,
+        ava: true
+    }
+};
+
+function mostrarFinal(resposta) {
+    const final = FINAIS[resposta.andamento || resposta.resultado];
+    const repetida = resposta.resultado === 'jaInscrito';
+    el('titulo-sucesso').textContent = repetida ? 'Você já está inscrito(a)' : final.titulo;
+    el('texto-sucesso').textContent = repetida
+        ? 'Já existe uma inscrição com este e-mail. Este é o protocolo dela.'
+        : final.intro || 'Guarde o número do protocolo.';
+    el('titulo-aviso').textContent = final.aviso;
+    el('aviso-final').textContent = final.texto;
+    el('link-ava').hidden = !final.ava;
+    if (final.ava) el('passo-final').textContent = 'Acesse o curso';
+
+    const linhas = [];
+    if (resposta.protocolo) linhas.push(['Protocolo', resposta.protocolo]);
+    if (resposta.resultado === 'inscrito' || resposta.resultado === 'atualizado') {
         linhas.push(['Nome', dados.nome], ...descreverVinculo(dados), ['E-mail', dados.email]);
     }
+    el('recibo').hidden = !linhas.length;
+    el('recibo').classList.toggle('com-protocolo', Boolean(resposta.protocolo));
     el('recibo').replaceChildren(...linhas.map(([titulo, valor]) => {
         const linha = document.createElement('div');
         const dt = document.createElement('dt');
@@ -337,6 +405,17 @@ function mostrarSucesso(resposta) {
     }));
     mostrarEtapa('sucesso');
     el('titulo-sucesso').focus({ preventScroll: true });
+}
+
+/** A etapa 3 serve para completar uma inscrição nova ou atualizar um aluno. */
+function prepararCadastro(aluno) {
+    el('titulo-cadastro').textContent = aluno ? 'Atualize seus dados' : 'Complete seu cadastro';
+    el('intro-cadastro').textContent = aluno
+        ? 'Você já tem cadastro no curso. Preencha estes dados para atualizá-lo.'
+        : 'E-mail confirmado. Faltam só estes dados para concluir a inscrição.';
+    el('concluir').textContent = aluno ? 'Atualizar dados' : 'Concluir inscrição';
+    el('passo-cadastro').textContent = aluno ? 'Atualize seus dados' : 'Complete seu cadastro';
+    prepararMunicipioEstadual();
 }
 
 el('etapa-dados').addEventListener('submit', evento => {
@@ -363,11 +442,12 @@ el('etapa-codigo').addEventListener('submit', evento => {
     }
     executar('Conferindo o código...', async () => {
         const resposta = await chamarApi({ acao: 'verificarCodigo', dados, codigo });
-        if (resposta.jaInscrito) {
-            mostrarSucesso(resposta);
+        if (resposta.resultado !== 'novo' && resposta.resultado !== 'aluno') {
+            mostrarFinal(resposta);
             return;
         }
         codigoConfirmado = codigo;
+        prepararCadastro(resposta.resultado === 'aluno');
         mostrarEtapa('cadastro');
         el('titulo-cadastro').focus({ preventScroll: true });
     });
@@ -381,7 +461,8 @@ el('etapa-cadastro').addEventListener('submit', evento => {
         sexo: el('sexo').value,
         etnia: el('etnia').value
     };
-    executar('Concluindo a inscrição...', async () => {
+    if (dados.tipo === 'estadual') cadastro.municipio = el('municipio-estadual').value;
+    executar('Enviando seus dados...', async () => {
         let resposta;
         try {
             resposta = await chamarApi({
@@ -394,7 +475,7 @@ el('etapa-cadastro').addEventListener('submit', evento => {
             }
             throw erro;
         }
-        mostrarSucesso(resposta);
+        mostrarFinal(resposta);
     });
 });
 
