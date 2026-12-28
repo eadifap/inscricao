@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Inscrição | Formação Continuada para Conselheiros de Educação</title>
+    <link rel="icon" href="img/icone.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Sans:wght@400;600;800&display=swap">
+    <link rel="stylesheet" href="style.css">
+    <script src="config.js" defer></script>
+    <script src="municipios.js" defer></script>
+    <script src="script.js" defer></script>
+</head>
+<body>
+
+<p id="aviso-demo" class="demo" hidden>
+    Demonstração do layout. Nenhum dado é enviado. Na confirmação, use o código 123456.
+</p>
+
+<div class="pagina">
+
+    <header class="curso">
+        <div class="curso-conteudo">
+            <img class="marca" src="img/curso.webp" width="1352" height="577"
+                 alt="Curso de Formação Continuada para Conselheiros de Educação. Equidade, Antirracismo, Sustentabilidade Ambiental e Saberes Tradicionais na Educação Básica.">
+            <ol class="passos" id="passos">
+                <li aria-current="step">Preencha seus dados</li>
+                <li>Confirme seu e&#8209;mail</li>
+                <li>Complete seu cadastro</li>
+                <li>Receba o protocolo</li>
+            </ol>
+        </div>
+    </header>
+
+    <main>
+        <div class="faixa" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+
+        <div class="conteudo">
+
+            <!-- Carregando ou inscrições fechadas -->
+            <section id="etapa-aviso" hidden>
+                <h1>Ficha de inscrição</h1>
+                <p class="intro" id="texto-aviso" role="status"></p>
+            </section>
+
+            <!-- ETAPA 1: DADOS -->
+            <form id="etapa-dados" novalidate hidden>
+                <h1>Ficha de inscrição</h1>
+                <p class="intro">Todos os campos são obrigatórios.</p>
+
+                <fieldset>
+                    <legend>Seus dados</legend>
+                    <div class="campo">
+                        <label for="nome">Nome completo</label>
+                        <input id="nome" autocomplete="name" maxlength="150">
+                    </div>
+                    <div class="dupla">
+                        <div class="campo">
+                            <label for="cpf">CPF</label>
+                            <input id="cpf" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="000.000.000-00">
+                        </div>
+                        <div class="campo">
+                            <label for="telefone">Telefone com DDD</label>
+                            <input id="telefone" type="tel" autocomplete="tel-national" maxlength="15" placeholder="(00) 00000-0000">
+                        </div>
+                    </div>
+                </fieldset>
+
+                <fieldset id="grupo-tipo">
+                    <legend>Você faz parte de qual conselho?</legend>
+                    <div class="opcoes">
+                        <label><input type="radio" name="tipo" value="estadual"><span>Conselho Estadual de Educação</span></label>
+                        <label><input type="radio" name="tipo" value="municipal"><span>Conselho Municipal de Educação</span></label>
+                        <label><input type="radio" name="tipo" value="nenhum"><span>Não faço parte de nenhum conselho</span></label>
+                    </div>
+
+                    <div class="campo" data-tipo="estadual" hidden>
+                        <label for="conselho">Conselho estadual</label>
+                        <select id="conselho"></select>
+                    </div>
+                    <div class="dupla" data-tipo="municipal" hidden>
+                        <div class="campo">
+                            <label for="uf">Estado</label>
+                            <select id="uf"></select>
+                        </div>
+                        <div class="campo">
+                            <label for="municipio">Município</label>
+                            <select id="municipio" disabled></select>
+                        </div>
+                    </div>
+                    <div class="dupla" data-tipo="estadual municipal" hidden>
+                        <div class="campo">
+                            <label for="funcao">Função no conselho</label>
+                            <select id="funcao">
+                                <option value="">Selecione a função</option>
+                                <option>Presidente</option>
+                                <option>Conselheiro(a)</option>
+                                <option>Técnico(a)</option>
+                                <option value="Outro">Outro (escrever)</option>
+                            </select>
+                        </div>
+                        <div class="campo" id="bloco-outra-funcao" hidden>
+                            <label for="outra-funcao">Escreva sua função</label>
+                            <input id="outra-funcao" maxlength="100">
+                        </div>
+                    </div>
+                    <div class="campo" data-tipo="nenhum" hidden>
+                        <label for="trabalho">Onde você trabalha?</label>
+                        <input id="trabalho" autocomplete="organization" maxlength="150">
+                    </div>
+                </fieldset>
+
+                <fieldset>
+                    <legend>Seu e-mail</legend>
+                    <div class="campo">
+                        <label for="email">E-mail</label>
+                        <input id="email" type="email" autocomplete="email" maxlength="200" aria-describedby="ajuda-email">
+                        <p class="ajuda" id="ajuda-email">Use um e-mail que você consiga abrir agora. Vamos enviar um código de 6 dígitos para ele.</p>
+                    </div>
+                    <div class="campo">
+                        <label class="marcar">
+                            <input type="checkbox" id="ciencia">
+                            <span>Estou ciente de que meus dados, inclusive data de nascimento, sexo e etnia, pedidos depois da confirmação do e-mail, serão usados para a inscrição e a participação no curso.</span>
+                        </label>
+                    </div>
+                    <div class="campo">
+                        <label class="marcar">
+                            <input type="checkbox" id="veracidade">
+                            <span>Declaro que as informações prestadas são verdadeiras e estou ciente de que a prestação de informações falsas pode gerar responsabilização, nos termos da lei (art. 299 do Código Penal).</span>
+                        </label>
+                    </div>
+                </fieldset>
+
+                <button class="principal" type="submit">Enviar código</button>
+            </form>
+
+            <!-- ETAPA 2: CÓDIGO -->
+            <form id="etapa-codigo" novalidate hidden>
+                <h1 tabindex="-1">Confirme seu e-mail</h1>
+                <p class="intro">Enviamos um código de 6 dígitos para <strong id="email-destino"></strong>. Se não encontrar, olhe também o spam.</p>
+                <div class="campo">
+                    <label for="codigo">Código de 6 dígitos</label>
+                    <input id="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="6">
+                </div>
+                <button class="principal" type="submit">Confirmar código</button>
+                <div class="secundarios">
+                    <button type="button" id="reenviar">Reenviar código</button>
+                    <button type="button" id="voltar">Corrigir meus dados</button>
+                </div>
+            </form>
+
+            <!-- ETAPA 3: CADASTRO -->
+            <form id="etapa-cadastro" novalidate hidden>
+                <h1 tabindex="-1" id="titulo-cadastro">Complete seu cadastro</h1>
+                <p class="intro">E-mail confirmado. Faltam só estes dados para concluir a inscrição.</p>
+                <div class="campo">
+                    <label for="nascimento">Data de nascimento</label>
+                    <input id="nascimento" type="date" autocomplete="bday" min="1900-01-01">
+                </div>
+                <div class="campo">
+                    <label for="sexo">Sexo</label>
+                    <select id="sexo">
+                        <option value="">Selecione</option>
+                        <option>Feminino</option>
+                        <option>Masculino</option>
+                        <option>Prefiro não informar</option>
+                    </select>
+                </div>
+                <div class="campo">
+                    <label for="etnia">Etnia (cor ou raça)</label>
+                    <select id="etnia">
+                        <option value="">Selecione</option>
+                        <option>Branca</option>
+                        <option>Preta</option>
+                        <option>Parda</option>
+                        <option>Amarela</option>
+                        <option>Indígena</option>
+                        <option>Prefiro não informar</option>
+                    </select>
+                </div>
+                <button class="principal" type="submit">Concluir inscrição</button>
+            </form>
+
+            <!-- ETAPA 4: PROTOCOLO -->
+            <section id="etapa-sucesso" hidden>
+                <h1 tabindex="-1" id="titulo-sucesso">Inscrição confirmada</h1>
+                <p class="intro" id="texto-sucesso"></p>
+                <div class="proximo">
+                    <h2>Aguarde a confirmação do seu cadastro</h2>
+                    <p>Sua inscrição ainda será cadastrada no sistema do curso do IFAP. Em breve você receberá um e-mail com a confirmação e os dados de acesso ao Moodle.</p>
+                    <p>Confira também a caixa de spam.</p>
+                </div>
+                <dl class="recibo" id="recibo"></dl>
+                <p class="contato">Em caso de dúvida, entre em contato pelo e-mail <a href="mailto:equidade.proext@ifap.edu.br">equidade.proext@ifap.edu.br</a>.</p>
+            </section>
+
+            <p id="mensagem" role="status"></p>
+            <noscript>Ative o JavaScript do navegador para fazer a inscrição.</noscript>
+        </div>
+    </main>
+</div>
+
+<footer>
+    <img src="img/pneerq.webp" alt="PNEERQ: Política Nacional de Equidade, Educação para as Relações Étnico-Raciais e Educação Escolar Quilombola" style="--h:118px">
+    <img src="img/ifap.webp" alt="Instituto Federal do Amapá" style="--h:112px">
+    <img src="img/foncede.webp" alt="FONCEDE: Fórum Nacional dos Conselhos Estaduais e Distrital de Educação" style="--h:118px">
+    <img src="img/mec-governo-do-brasil.webp" alt="Ministério da Educação. Governo do Brasil, do lado do povo brasileiro" style="--h:100px">
+</footer>
+
+</body>
+</html>
