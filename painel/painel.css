@@ -8,8 +8,8 @@
 }
 * { box-sizing:border-box; }
 [hidden] { display:none !important; }
-body { margin:0; background:white; color:var(--tinta); font:16px/1.45 "Fira Sans",Arial,sans-serif; overflow-wrap:break-word; }
-.faixa { display:flex; height:6px; }
+body { display:flex; flex-direction:column; min-height:100dvh; margin:0; background:white; color:var(--tinta); font:16px/1.45 "Fira Sans",Arial,sans-serif; overflow-wrap:break-word; }
+.faixa { display:flex; flex:none; height:6px; }
 .faixa i { flex:1; background:var(--azul); }
 .faixa i:nth-child(2) { background:var(--amarelo); }
 .faixa i:nth-child(3) { background:var(--verde); }
@@ -39,13 +39,16 @@ button:disabled { background:#e3e9f0; border-color:#e3e9f0; color:#46566a; curso
 button.nome { min-height:0; padding:0; border:0; border-radius:3px; background:none; text-align:left; white-space:normal; text-decoration:underline; text-underline-offset:3px; }
 
 /* Entrada */
-.entrada { max-width:440px; margin:0 auto; padding:40px 20px; }
+.entrada { width:100%; max-width:440px; margin:0 auto; padding:40px 20px; }
 .entrada img { display:block; width:100%; height:auto; margin-bottom:32px; }
 .entrada form { margin-top:24px; }
 .entrada label { display:block; margin-bottom:6px; }
 .entrada .principal { width:100%; min-height:50px; margin-top:20px; }
 .entrada .simples { width:100%; margin-top:8px; }
 #codigo { font-size:26px; font-weight:600; letter-spacing:.35em; text-align:center; }
+
+.creditos { margin-top:auto; padding:16px 24px; border-top:1px solid var(--linha); color:var(--apoio); font-size:14px; text-align:center; }
+.creditos a { color:var(--azul); }
 
 /* Topo e abas */
 .topo { display:flex; align-items:center; gap:12px; padding:12px 24px; }
