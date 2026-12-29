@@ -34,7 +34,8 @@ let sessao = lerSessao();
 let dados = null;
 let aba = 'analise';
 let ufAnalise = '';
-let filtros = { tipo: '', uf: '', situacao: '', busca: '' };
+let situacaoAnalise = ANALISE;
+let filtros = { tipo: '', uf: '', busca: '' };
 let filtrosHistorico = { de: '', ate: '', decisao: '', por: '' };
 let tipoGrafico = '';
 let mostradas = POR_VEZ;
@@ -218,7 +219,7 @@ function desenhar() {
     el('quem-email').textContent = dados.usuario.email;
     el('quem-perfil').textContent = administra() ? 'Administração' : 'Equipe';
     const pendentes = dados.inscricoes.filter(i => i.situacao === ANALISE).length;
-    const abas = [['analise', 'Em análise'], ['lista', 'Inscrições'], ['uf', 'Por UF']];
+    const abas = [['analise', 'Em análise'], ['lista', 'Usuários Moodle'], ['uf', 'Por UF']];
     if (administra()) abas.push(['historico', 'Histórico'], ['admin', 'Administração']);
     if (!abas.some(([nome]) => nome === aba)) aba = 'analise';
     el('abas').replaceChildren(...abas.map(([nome, texto]) => {
@@ -272,7 +273,7 @@ function abasUf(ufs, inscricoes, atual, aoEscolher) {
     return h('nav', { class: 'ufs', 'aria-label': 'UFs' }, ufs.map(uf => {
         const quantas = uf ? inscricoes.filter(i => ufDe(i) === uf).length : inscricoes.length;
         const botao = h('button', {
-            type: 'button', 'aria-label': `${uf || 'Todas'}: ${plural(quantas, 'inscrição', 'inscrições')}`,
+            type: 'button', 'aria-label': `${uf || 'Todas'}: ${plural(quantas, 'pessoa', 'pessoas')}`,
             aoclick: () => { aoEscolher(uf); mostradas = POR_VEZ; desenhar(); document.querySelector('.ufs [aria-current]').focus(); }
         }, uf || 'Todas', h('span', { class: 'conta' }, String(quantas)));
         if (uf === atual) botao.setAttribute('aria-current', 'true');
@@ -280,36 +281,46 @@ function abasUf(ufs, inscricoes, atual, aoEscolher) {
     }));
 }
 
-/** Primeiro filtro das duas telas: as abas de UF mostram só a situação escolhida. */
-function filtroSituacao(atual, aoEscolher) {
-    return h('div', { class: 'situacoes', role: 'group', 'aria-label': 'Situação' }, ['', ANALISE, APROVADA, NO_MOODLE, RECUSADA].map(situacao => {
-        const quantas = dados.inscricoes.filter(i => !situacao || i.situacao === situacao).length;
+/** Situações da ficha. Quem já foi cadastrado no Moodle fica na tela Usuários Moodle. */
+const TITULOS = { [ANALISE]: 'Em análise', [APROVADA]: 'Aprovadas', [RECUSADA]: 'Recusadas' };
+
+function filtroSituacao() {
+    return h('div', { class: 'situacoes', role: 'group', 'aria-label': 'Situação' }, Object.keys(TITULOS).map(situacao => {
+        const quantas = dados.inscricoes.filter(i => i.situacao === situacao).length;
         return h('button', {
-            type: 'button', 'aria-pressed': String(situacao === atual),
-            aoclick: () => { aoEscolher(situacao); mostradas = POR_VEZ; desenhar(); document.querySelector('.situacoes [aria-pressed=true]').focus(); }
-        }, situacao ? h('span', { class: 'situacao', cor: CORES[situacao] }, situacao) : 'Todas', h('span', { class: 'conta' }, String(quantas)));
+            type: 'button', 'aria-pressed': String(situacao === situacaoAnalise),
+            aoclick: () => { situacaoAnalise = situacao; desenhar(); document.querySelector('.situacoes [aria-pressed=true]').focus(); }
+        }, h('span', { class: 'situacao', cor: CORES[situacao] }, TITULOS[situacao]), h('span', { class: 'conta' }, String(quantas)));
     }));
 }
 
-/** Uma aba por UF com pendentes e, em cada uma, os tipos. */
+function resumoSituacao(quantas) {
+    const mudar = administra() ? 'Para mudar uma decisão, clique no nome.' : 'Clique no nome para ver os dados.';
+    if (situacaoAnalise === ANALISE) {
+        return quantas ? `${plural(quantas, 'inscrição espera', 'inscrições esperam')} uma decisão. Clique no nome para ver os dados.` : 'Nenhuma inscrição espera decisão.';
+    }
+    if (!quantas) return `Nenhuma inscrição ${situacaoAnalise.toLowerCase()}.`;
+    return situacaoAnalise === APROVADA
+        ? `${plural(quantas, 'inscrição aprovada aguarda', 'inscrições aprovadas aguardam')} o cadastro no Moodle. ${mudar}`
+        : `${plural(quantas, 'inscrição recusada', 'inscrições recusadas')}. ${mudar}`;
+}
+
+/** Primeiro a situação, depois uma aba por UF e, em cada uma, os tipos. */
 function telaAnalise() {
-    const pendentes = dados.inscricoes.filter(i => i.situacao === ANALISE)
+    const daSituacao = dados.inscricoes.filter(i => i.situacao === situacaoAnalise)
         .sort((a, b) => ordemData(a).localeCompare(ordemData(b)));
-    const ufs = ufsDe(pendentes);
+    const ufs = ufsDe(daSituacao);
     // Depois da última decisão de uma UF, a aba dela some e a primeira é aberta.
     if (!ufs.includes(ufAnalise)) ufAnalise = ufs[0];
-    const daUf = pendentes.filter(i => ufDe(i) === ufAnalise);
+    const daUf = daSituacao.filter(i => ufDe(i) === ufAnalise);
     // As vagas de municipais e de outros são do país todo, não da UF.
-    const nacionais = ['municipal', 'nenhum'].filter(tipo => daUf.some(i => i.tipo === tipo));
+    const nacionais = ['municipal', 'nenhum'].filter(tipo => situacaoAnalise === ANALISE && daUf.some(i => i.tipo === tipo));
     return [
-        cabeca('h1', 'Em análise', pendentes.length ? `${plural(pendentes.length, 'inscrição espera', 'inscrições esperam')} uma decisão. Clique no nome para ver os dados.` : 'Nenhuma inscrição espera decisão.'),
-        // Esta tela só decide pendentes: outra situação abre a lista de inscrições.
-        filtroSituacao(ANALISE, situacao => {
-            if (situacao === ANALISE) return;
-            aba = 'lista';
-            Object.assign(filtros, { situacao, uf: ufAnalise || '', tipo: '', busca: '' });
-        }),
-        ufs.length ? abasUf(ufs, pendentes, ufAnalise, uf => { ufAnalise = uf; }) : null,
+        cabeca('h1', TITULOS[situacaoAnalise], resumoSituacao(daSituacao.length), daSituacao.length
+            ? h('button', { type: 'button', aoclick: () => baixarLista('inscricoes', TITULOS[situacaoAnalise], daSituacao) }, `Baixar ${plural(daSituacao.length, 'linha', 'linhas')} em Excel`)
+            : null),
+        filtroSituacao(),
+        ufs.length ? abasUf(ufs, daSituacao, ufAnalise, uf => { ufAnalise = uf; }) : null,
         nacionais.length ? h('div', { class: 'nota' }, nacionais.map(tipo => h('p', {}, h('strong', {}, `${TIPOS[tipo]}: `), explicarVagas(tipo)))) : null,
         ...Object.keys(TIPOS).map(tipo => grupoAnalise(tipo, daUf.filter(i => i.tipo === tipo)))
     ].filter(Boolean);
@@ -325,14 +336,15 @@ function explicarVagas(tipo) {
 function grupoAnalise(tipo, linhas) {
     if (!linhas.length) return null;
     const { ocupadas, limite } = vagasDe(linhas[0]);
+    const pendentes = situacaoAnalise === ANALISE;
     return h('div', { class: 'grupo' },
         h('h2', {}, `${TIPOS[tipo]} (${linhas.length})`),
-        tipo === 'estadual' ? h('p', { class: 'ajuda' }, `${ocupadas} de ${limite} vagas da UF ocupadas. A aprovação aqui vale mesmo acima do limite.`) : null,
+        pendentes && tipo === 'estadual' ? h('p', { class: 'ajuda' }, `${ocupadas} de ${limite} vagas da UF ocupadas. A aprovação aqui vale mesmo acima do limite.`) : null,
         tabela([
             ['Nome', botaoNome],
             [tipo === 'nenhum' ? 'Local de trabalho' : 'Conselho', descreverVinculo],
             ['Inscrição em', i => i.data.slice(0, 10), 'data'],
-            ['', botoesDecisao, 'decisao']
+            pendentes ? ['', botoesDecisao, 'decisao'] : ['Decidida por', i => [i.decididaPor || '-', h('small', {}, i.decididaEm)], 'decisao']
         ], linhas, 'cartoes analise'));
 }
 
@@ -348,19 +360,18 @@ function filtradas() {
     const busca = semAcento(filtros.busca.trim());
     const numeros = busca.replace(/\D/g, '');
     return dados.inscricoes
-        .filter(i => (!filtros.tipo || i.tipo === filtros.tipo) && (!filtros.uf || ufDe(i) === filtros.uf) &&
-            (!filtros.situacao || i.situacao === filtros.situacao) &&
+        .filter(i => i.situacao === NO_MOODLE && (!filtros.tipo || i.tipo === filtros.tipo) && (!filtros.uf || ufDe(i) === filtros.uf) &&
             (!busca || semAcento([i.nome, i.email, i.municipio, i.protocolo].join(' ')).includes(busca) ||
                 (numeros.length > 2 && i.cpf.replace(/\D/g, '').includes(numeros))))
         .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
 }
 
 function telaLista() {
-    const daSituacao = dados.inscricoes.filter(i => !filtros.situacao || i.situacao === filtros.situacao);
-    const ufs = ['', ...ufsDe(daSituacao)];
+    const usuarios = dados.inscricoes.filter(i => i.situacao === NO_MOODLE);
+    const ufs = ['', ...ufsDe(usuarios)];
     if (!ufs.includes(filtros.uf)) filtros.uf = '';
     const resultado = h('div', {});
-    const baixar = h('button', { type: 'button', aoclick: () => baixarLista() }, 'Baixar em Excel');
+    const baixar = h('button', { type: 'button', aoclick: () => baixarLista('usuarios-moodle', 'Usuários Moodle', filtradas()) }, 'Baixar em Excel');
     const preencher = () => {
         const linhas = filtradas();
         baixar.disabled = !linhas.length;
@@ -369,9 +380,8 @@ function telaLista() {
             ['Nome', i => [botaoNome(i), h('small', {}, i.email)]],
             ['Conselho ou local de trabalho', descreverVinculo],
             ['UF', i => i.uf || '-'],
-            ['Tipo', i => TIPOS[i.tipo]],
-            ['Situação', seloSituacao]
-        ], linhas.slice(0, mostradas)) : h('p', { class: 'vazio' }, 'Nenhuma inscrição com estes filtros.'));
+            ['Tipo', i => TIPOS[i.tipo]]
+        ], linhas.slice(0, mostradas)) : h('p', { class: 'vazio' }, 'Nenhum usuário com estes filtros.'));
         if (linhas.length > mostradas) {
             resultado.append(h('button', { type: 'button', class: 'mais', aoclick: () => { mostradas += POR_VEZ; preencher(); } },
                 `Mostrar mais (${linhas.length - mostradas})`));
@@ -380,9 +390,8 @@ function telaLista() {
     const filtrar = campo => valor => { filtros[campo] = valor; mostradas = POR_VEZ; preencher(); };
     preencher();
     return [
-        cabeca('h1', 'Inscrições', 'Alunos que já estão no Moodle e inscrições feitas pela ficha. O arquivo do Excel traz a aba aberta, com os filtros usados.', baixar),
-        filtroSituacao(filtros.situacao, situacao => { filtros.situacao = situacao; }),
-        abasUf(ufs, daSituacao, filtros.uf, uf => { filtros.uf = uf; }),
+        cabeca('h1', 'Usuários Moodle', 'Pessoas já cadastradas no Moodle. O arquivo do Excel traz a aba aberta, com os filtros usados.', baixar),
+        abasUf(ufs, usuarios, filtros.uf, uf => { filtros.uf = uf; }),
         h('div', { class: 'filtros' },
             campoLista('Tipo', filtros.tipo, opcoesTipo, filtrar('tipo')),
             h('label', { class: 'larga' }, 'Nome, e-mail, CPF, município ou protocolo',
@@ -662,10 +671,10 @@ async function baixar(arquivo, folha, colunas, linhas) {
     }
 }
 
-function baixarLista() {
+function baixarLista(arquivo, titulo, linhas) {
     // Colunas que a API não envia para a equipe ficam de fora do arquivo.
     const colunas = COLUNAS_EXCEL.filter(([, campo]) => !['sexo', 'etnia'].includes(campo) || administra());
-    baixar('inscricoes', 'Inscrições', colunas, filtradas());
+    baixar(arquivo, titulo, colunas, linhas);
 }
 
 function baixarResumo() {
