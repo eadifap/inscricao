@@ -245,6 +245,11 @@ function tabela(colunas, linhas, classe = 'cartoes') {
 }
 
 const botaoNome = i => h('button', { type: 'button', class: 'nome', aoclick: () => abrirDetalhes(i) }, i.nome);
+/** Nos outros tipos, o nome do conselho já diz o lugar. */
+function descreverVinculo(i) {
+    const detalhe = [i.funcao, i.tipo === 'nenhum' && i.municipio].filter(Boolean).join(', ');
+    return [vinculo(i), detalhe ? h('small', {}, detalhe) : null];
+}
 const seloSituacao = i => h('span', { class: 'situacao', cor: CORES[i.situacao] }, i.situacao);
 
 function botoesDecisao(i) {
@@ -257,36 +262,43 @@ function aprovar(i) {
     mudar('decidir', { protocolo: i.protocolo, situacao: APROVADA }, `Inscrição aprovada: ${i.nome}.`);
 }
 
+/** Pendentes por UF e, em cada UF, por tipo. Quem não informou a UF fica no fim. */
 function telaAnalise() {
-    const total = dados.inscricoes.filter(i => i.situacao === ANALISE).length;
-    const explicar = {
-        estadual: () => `Chegaram depois que a UF atingiu o limite de ${dados.config.estadual}. A aprovação aqui vale mesmo acima do limite.`,
-        municipal: explicarVagas,
-        nenhum: explicarVagas
-    };
-    function explicarVagas(tipo) {
-        const { limite, livres } = vagasDe({ tipo });
-        if (livres) return `${plural(livres, 'vaga livre', 'vagas livres')} de ${limite}.`;
-        const motivo = limite ? `As ${limite} vagas já foram ocupadas.` : 'As vagas ainda não foram abertas.';
-        return `${motivo} ${administra() ? 'Para aprovar, aumente as vagas em Administração.' : 'Para aprovar, peça a abertura de vagas à administração do curso.'}`;
-    }
+    const pendentes = dados.inscricoes.filter(i => i.situacao === ANALISE)
+        .sort((a, b) => ordemData(a).localeCompare(ordemData(b)));
+    const ufDe = i => UFS.includes(i.uf) ? i.uf : 'Sem UF';
+    // As vagas de municipais e de outros são do país todo: a explicação aparece uma vez só.
+    const nacionais = ['municipal', 'nenhum'].filter(tipo => pendentes.some(i => i.tipo === tipo));
     return [
-        cabeca('h1', 'Em análise', total ? `${plural(total, 'inscrição espera', 'inscrições esperam')} uma decisão. Clique no nome para ver os dados.` : 'Nenhuma inscrição espera decisão.'),
-        ...Object.keys(TIPOS).map(tipo => {
-            const linhas = dados.inscricoes.filter(i => i.tipo === tipo && i.situacao === ANALISE)
-                .sort((a, b) => ordemData(a).localeCompare(ordemData(b)));
-            const colunas = [
-                ['Nome', botaoNome],
-                [tipo === 'nenhum' ? 'Local de trabalho' : 'Conselho', i => [vinculo(i), i.funcao ? h('small', {}, i.funcao) : null]],
-                ['Inscrição em', i => i.data.slice(0, 10)]
-            ];
-            if (tipo === 'estadual') colunas.push(['Vagas ocupadas na UF', i => `${i.uf}: ${vagasDe(i).ocupadas} de ${vagasDe(i).limite}`]);
-            colunas.push(['', botoesDecisao]);
-            return h('section', { class: 'bloco' },
-                cabeca('h2', `${TIPOS[tipo]} (${linhas.length})`, linhas.length || tipo !== 'estadual' ? explicar[tipo](tipo) : ''),
-                linhas.length ? tabela(colunas, linhas) : h('p', { class: 'vazio' }, 'Nenhuma inscrição em análise.'));
+        cabeca('h1', 'Em análise', pendentes.length ? `${plural(pendentes.length, 'inscrição espera', 'inscrições esperam')} uma decisão. Clique no nome para ver os dados.` : 'Nenhuma inscrição espera decisão.'),
+        nacionais.length ? h('div', { class: 'nota' }, nacionais.map(tipo => h('p', {}, h('strong', {}, `${TIPOS[tipo]}: `), explicarVagas(tipo)))) : null,
+        ...[...UFS, 'Sem UF'].map(uf => {
+            const daUf = pendentes.filter(i => ufDe(i) === uf);
+            return daUf.length ? h('section', { class: 'bloco' }, h('h2', { class: 'uf-analise' }, `${uf} (${daUf.length})`),
+                Object.keys(TIPOS).map(tipo => grupoAnalise(tipo, daUf.filter(i => i.tipo === tipo)))) : null;
         })
-    ];
+    ].filter(Boolean);
+}
+
+function explicarVagas(tipo) {
+    const { limite, livres } = vagasDe({ tipo });
+    if (livres) return `${plural(livres, 'vaga livre', 'vagas livres')} de ${limite} no país.`;
+    const motivo = limite ? `as ${limite} vagas do país já foram ocupadas.` : 'as vagas ainda não foram abertas.';
+    return `${motivo} ${administra() ? 'Para aprovar, aumente as vagas em Administração.' : 'Para aprovar, peça a abertura de vagas à administração do curso.'}`;
+}
+
+function grupoAnalise(tipo, linhas) {
+    if (!linhas.length) return null;
+    const { ocupadas, limite } = vagasDe(linhas[0]);
+    return h('div', { class: 'grupo' },
+        h('h3', {}, `${TIPOS[tipo]} (${linhas.length})`),
+        tipo === 'estadual' ? h('p', { class: 'ajuda' }, `${ocupadas} de ${limite} vagas da UF ocupadas. A aprovação aqui vale mesmo acima do limite.`) : null,
+        tabela([
+            ['Nome', botaoNome],
+            [tipo === 'nenhum' ? 'Local de trabalho' : 'Conselho', descreverVinculo],
+            ['Inscrição em', i => i.data.slice(0, 10), 'data'],
+            ['', botoesDecisao, 'decisao']
+        ], linhas, 'cartoes analise'));
 }
 
 function campoLista(titulo, valor, opcoes, aoMudar) {
@@ -317,7 +329,7 @@ function telaLista() {
         baixar.textContent = `Baixar ${plural(linhas.length, 'linha', 'linhas')} em Excel`;
         resultado.replaceChildren(linhas.length ? tabela([
             ['Nome', i => [botaoNome(i), h('small', {}, i.email)]],
-            ['Conselho ou local de trabalho', i => [vinculo(i), i.funcao ? h('small', {}, i.funcao) : null]],
+            ['Conselho ou local de trabalho', descreverVinculo],
             ['UF', i => i.uf || '-'],
             ['Tipo', i => TIPOS[i.tipo]],
             ['Situação', seloSituacao]
