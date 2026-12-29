@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Painel de inscrições | Conselheiros de Educação</title>
+    <link rel="icon" href="../img/icone.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Sans:wght@400;600;800&display=swap">
+    <link rel="stylesheet" href="painel.css">
+    <script src="../config.js" defer></script>
+    <script src="https://unpkg.com/write-excel-file@4.1.24/bundle/write-excel-file.min.js"
+            integrity="sha384-SUpKkd11JWOieNjGRrna3vZRH69oYuyKPRXfg300bCtZkN8CoeOyOvmg1gmTOSiM" crossorigin="anonymous" defer></script>
+    <script src="painel.js" defer></script>
+</head>
+<body>
+
+<div class="faixa" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+
+<main id="entrada" class="entrada" hidden>
+    <img src="../img/curso.webp" width="1352" height="577" alt="Curso de Formação Continuada para Conselheiros de Educação">
+    <h1>Painel de inscrições</h1>
+    <form id="form-email">
+        <label for="email">Seu e-mail</label>
+        <input id="email" type="email" autocomplete="email" required maxlength="200">
+        <p class="ajuda">Só entram os e-mails cadastrados pela administração do curso.</p>
+        <button class="principal">Receber código</button>
+    </form>
+    <form id="form-codigo" hidden>
+        <label for="codigo">Código de 6 dígitos</label>
+        <input id="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="\d{6}" required>
+        <p class="ajuda">Se <strong id="email-destino"></strong> tiver acesso, o código chega em instantes. Confira também o spam.</p>
+        <button class="principal">Entrar</button>
+        <button type="button" class="simples" id="outro-email">Usar outro e-mail</button>
+    </form>
+    <p id="mensagem-entrada" class="falha" role="alert"></p>
+</main>
+
+<div id="painel" hidden>
+    <header class="topo">
+        <img src="../img/icone.png" alt="" width="40" height="40">
+        <p class="titulo">Painel de inscrições</p>
+        <p class="quem"><strong id="quem-email"></strong><span id="quem-perfil"></span></p>
+        <button type="button" class="simples" id="atualizar">Atualizar</button>
+        <button type="button" class="simples" id="sair">Sair</button>
+    </header>
+    <nav class="abas" id="abas" aria-label="Partes do painel"></nav>
+    <main id="conteudo" tabindex="-1"></main>
+</div>
+
+<dialog id="janela"></dialog>
+<div id="aviso" role="status" aria-live="polite"></div>
+<div id="dica" aria-hidden="true" hidden></div>
+
+</body>
+</html>
