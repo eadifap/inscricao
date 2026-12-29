@@ -263,12 +263,28 @@ function aprovar(i) {
     mudar('decidir', { protocolo: i.protocolo, situacao: APROVADA }, `Inscrição aprovada: ${i.nome}.`);
 }
 
-/** Uma aba por UF com pendentes e, em cada uma, os tipos. Quem não informou a UF fica na última. */
+/** Quem não informou a UF fica em um grupo próprio, sempre no fim. */
+const ufDe = i => UFS.includes(i.uf) ? i.uf : 'Sem UF';
+const ufsDe = inscricoes => [...UFS, 'Sem UF'].filter(uf => inscricoes.some(i => ufDe(i) === uf));
+
+/** Abas de UF, com a quantidade de cada uma. A chave vazia é a aba com todas as UFs. */
+function abasUf(ufs, inscricoes, atual, aoEscolher) {
+    return h('nav', { class: 'ufs', 'aria-label': 'UFs' }, ufs.map(uf => {
+        const quantas = uf ? inscricoes.filter(i => ufDe(i) === uf).length : inscricoes.length;
+        const botao = h('button', {
+            type: 'button', 'aria-label': `${uf || 'Todas'}: ${plural(quantas, 'inscrição', 'inscrições')}`,
+            aoclick: () => { aoEscolher(uf); mostradas = POR_VEZ; desenhar(); document.querySelector('.ufs [aria-current]').focus(); }
+        }, uf || 'Todas', h('span', { class: 'conta' }, String(quantas)));
+        if (uf === atual) botao.setAttribute('aria-current', 'true');
+        return botao;
+    }));
+}
+
+/** Uma aba por UF com pendentes e, em cada uma, os tipos. */
 function telaAnalise() {
     const pendentes = dados.inscricoes.filter(i => i.situacao === ANALISE)
         .sort((a, b) => ordemData(a).localeCompare(ordemData(b)));
-    const ufDe = i => UFS.includes(i.uf) ? i.uf : 'Sem UF';
-    const ufs = [...UFS, 'Sem UF'].filter(uf => pendentes.some(i => ufDe(i) === uf));
+    const ufs = ufsDe(pendentes);
     // Depois da última decisão de uma UF, a aba dela some e a primeira é aberta.
     if (!ufs.includes(ufAnalise)) ufAnalise = ufs[0];
     const daUf = pendentes.filter(i => ufDe(i) === ufAnalise);
@@ -277,15 +293,7 @@ function telaAnalise() {
     return [
         cabeca('h1', 'Em análise', pendentes.length ? `${plural(pendentes.length, 'inscrição espera', 'inscrições esperam')} uma decisão. Clique no nome para ver os dados.` : 'Nenhuma inscrição espera decisão.'),
         nacionais.length ? h('div', { class: 'nota' }, nacionais.map(tipo => h('p', {}, h('strong', {}, `${TIPOS[tipo]}: `), explicarVagas(tipo)))) : null,
-        ufs.length ? h('nav', { class: 'ufs', 'aria-label': 'UFs com inscrições em análise' }, ufs.map(uf => {
-            const quantas = pendentes.filter(i => ufDe(i) === uf).length;
-            const botao = h('button', {
-                type: 'button', 'aria-label': `${uf}: ${quantas} em análise`,
-                aoclick: () => { ufAnalise = uf; desenhar(); document.querySelector('.ufs [aria-current]').focus(); }
-            }, uf, h('span', { class: 'conta' }, String(quantas)));
-            if (uf === ufAnalise) botao.setAttribute('aria-current', 'true');
-            return botao;
-        })) : null,
+        ufs.length ? abasUf(ufs, pendentes, ufAnalise, uf => { ufAnalise = uf; }) : null,
         ...Object.keys(TIPOS).map(tipo => grupoAnalise(tipo, daUf.filter(i => i.tipo === tipo)))
     ].filter(Boolean);
 }
@@ -323,7 +331,7 @@ function filtradas() {
     const busca = semAcento(filtros.busca.trim());
     const numeros = busca.replace(/\D/g, '');
     return dados.inscricoes
-        .filter(i => (!filtros.tipo || i.tipo === filtros.tipo) && (!filtros.uf || i.uf === filtros.uf) &&
+        .filter(i => (!filtros.tipo || i.tipo === filtros.tipo) && (!filtros.uf || ufDe(i) === filtros.uf) &&
             (!filtros.situacao || i.situacao === filtros.situacao) &&
             (!busca || semAcento([i.nome, i.email, i.municipio, i.protocolo].join(' ')).includes(busca) ||
                 (numeros.length > 2 && i.cpf.replace(/\D/g, '').includes(numeros))))
@@ -331,6 +339,8 @@ function filtradas() {
 }
 
 function telaLista() {
+    const ufs = ['', ...ufsDe(dados.inscricoes)];
+    if (!ufs.includes(filtros.uf)) filtros.uf = '';
     const resultado = h('div', {});
     const baixar = h('button', { type: 'button', aoclick: () => baixarLista() }, 'Baixar em Excel');
     const preencher = () => {
@@ -352,11 +362,11 @@ function telaLista() {
     const filtrar = campo => valor => { filtros[campo] = valor; mostradas = POR_VEZ; preencher(); };
     preencher();
     return [
-        cabeca('h1', 'Inscrições', 'Alunos que já estão no Moodle e inscrições feitas pela ficha.', baixar),
+        cabeca('h1', 'Inscrições', 'Alunos que já estão no Moodle e inscrições feitas pela ficha. O arquivo do Excel traz a aba aberta, com os filtros usados.', baixar),
+        abasUf(ufs, dados.inscricoes, filtros.uf, uf => { filtros.uf = uf; }),
         h('div', { class: 'filtros' },
-            campoLista('Tipo', filtros.tipo, opcoesTipo, filtrar('tipo')),
-            campoLista('UF', filtros.uf, [['', 'Todas'], ...UFS.map(uf => [uf, uf])], filtrar('uf')),
             campoLista('Situação', filtros.situacao, [['', 'Todas'], ...Object.keys(CORES).map(s => [s, s])], filtrar('situacao')),
+            campoLista('Tipo', filtros.tipo, opcoesTipo, filtrar('tipo')),
             h('label', { class: 'larga' }, 'Nome, e-mail, CPF, município ou protocolo',
                 h('input', { type: 'search', value: filtros.busca, aoinput: e => filtrar('busca')(e.target.value) }))),
         resultado

@@ -151,6 +151,9 @@ dialog #aviso { position:sticky; transform:none; left:0; bottom:0; margin-top:16
     #conteudo { padding:20px 16px 64px; }
     .filtros label { flex:1 1 140px; }
     .filtros label.larga { flex:1 1 100%; }
+    /* as UFs ficam em uma linha só, que desliza para o lado */
+    .ufs { flex-wrap:nowrap; overflow-x:auto; }
+    .ufs button { flex:none; }
     /* cada linha da tabela vira um cartão */
     .cartoes thead { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden; }
     .cartoes, .cartoes tbody { display:block; }
