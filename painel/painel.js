@@ -38,6 +38,7 @@ let situacaoAnalise = ANALISE;
 let tipoAnalise = '';
 let filtros = { tipo: '', uf: '', busca: '' };
 let filtrosHistorico = { de: '', ate: '', decisao: '', por: '' };
+let filtrosAcesso = { de: '', ate: '', email: '' };
 let tipoGrafico = '';
 let mostradas = POR_VEZ;
 let ocupado = false;
@@ -221,7 +222,7 @@ function desenhar() {
     el('quem-perfil').textContent = administra() ? 'Administração' : 'Equipe';
     const pendentes = dados.inscricoes.filter(i => i.situacao === ANALISE).length;
     const abas = [['analise', 'Em análise'], ['lista', 'Usuários Moodle'], ['uf', 'Por UF']];
-    if (administra()) abas.push(['historico', 'Histórico'], ['admin', 'Administração']);
+    if (administra()) abas.push(['historico', 'Histórico de decisões'], ['acessos', 'Histórico de acesso'], ['admin', 'Administração']);
     if (!abas.some(([nome]) => nome === aba)) aba = 'analise';
     el('abas').replaceChildren(...abas.map(([nome, texto]) => {
         const botao = h('button', { type: 'button', aoclick: () => { aba = nome; mostradas = POR_VEZ; desenhar(); el('conteudo').focus(); } },
@@ -229,7 +230,7 @@ function desenhar() {
         if (nome === aba) botao.setAttribute('aria-current', 'page');
         return botao;
     }));
-    el('conteudo').replaceChildren(...{ analise: telaAnalise, lista: telaLista, uf: telaUf, historico: telaHistorico, admin: telaAdmin }[aba]());
+    el('conteudo').replaceChildren(...{ analise: telaAnalise, lista: telaLista, uf: telaUf, historico: telaHistorico, acessos: telaAcessos, admin: telaAdmin }[aba]());
     // No celular, as UFs ficam em uma linha que desliza: a aba aberta precisa aparecer.
     const aberta = document.querySelector('.ufs [aria-current]');
     if (aberta) aberta.parentNode.scrollLeft = aberta.offsetLeft - aberta.parentNode.offsetLeft - 16;
@@ -492,14 +493,21 @@ function mostrarDica(evento, linha, limite) {
 
 function esconderDica() { el('dica').hidden = true; }
 
+function noPeriodo(registro, de, ate) {
+    const dia = ordemData(registro).slice(0, 10);
+    return (!de || dia >= de) && (!ate || dia <= ate);
+}
+
+const campoDia = (titulo, valor, aoMudar) => h('label', {}, titulo,
+    h('input', { type: 'date', value: valor, aochange: e => aoMudar(e.target.value) }));
+
 /** Decisões do período, com a situação de hoje. Só a administração recebe o histórico. */
 function historicoFiltrado() {
     const { de, ate, decisao, por } = filtrosHistorico;
     const situacoes = new Map(dados.inscricoes.map(i => [i.protocolo, i.situacao]));
     return dados.historico
         .filter(d => {
-            const dia = ordemData(d).slice(0, 10);
-            return (!de || dia >= de) && (!ate || dia <= ate) && (!decisao || d.decisao === decisao) && (!por || d.por === por);
+            return noPeriodo(d, de, ate) && (!decisao || d.decisao === decisao) && (!por || d.por === por);
         })
         .map(d => ({ ...d, hoje: situacoes.get(d.protocolo) || '' }))
         .reverse();
@@ -531,15 +539,49 @@ function telaHistorico() {
         }
     };
     const filtrar = campo => valor => { filtrosHistorico[campo] = valor; mostradas = POR_VEZ; preencher(); };
-    const dia = (titulo, campo) => h('label', {}, titulo,
-        h('input', { type: 'date', value: filtrosHistorico[campo], aochange: e => filtrar(campo)(e.target.value) }));
     const autores = [...new Set(dados.historico.map(d => d.por))].sort();
     preencher();
     return [
         cabeca('h1', 'Histórico de decisões', 'Quem foi aprovado ou recusado, quando e por quem.', baixarBotao),
-        h('div', { class: 'filtros' }, dia('De', 'de'), dia('Até', 'ate'),
+        h('div', { class: 'filtros' }, campoDia('De', filtrosHistorico.de, filtrar('de')), campoDia('Até', filtrosHistorico.ate, filtrar('ate')),
             campoLista('Decisão', filtrosHistorico.decisao, [['', 'Todas'], [APROVADA, 'Aprovada'], [RECUSADA, 'Recusada']], filtrar('decisao')),
             campoLista('Decidida por', filtrosHistorico.por, [['', 'Todos'], ...autores.map(a => [a, a])], filtrar('por'))),
+        resumo, resultado
+    ];
+}
+
+/** Entradas no painel, da mais recente para a mais antiga. Só a administração recebe estes dados. */
+function acessosFiltrados() {
+    const { de, ate, email } = filtrosAcesso;
+    return dados.acessos.filter(a => noPeriodo(a, de, ate) && (!email || a.email === email)).reverse();
+}
+
+function telaAcessos() {
+    const resumo = h('p', { class: 'ajuda' });
+    const resultado = h('div', {});
+    const baixarBotao = h('button', { type: 'button', aoclick: () => baixar('historico-de-acesso', 'Acessos', COLUNAS_ACESSOS, acessosFiltrados()) }, 'Baixar em Excel');
+    const preencher = () => {
+        const linhas = acessosFiltrados();
+        const pessoas = new Set(linhas.map(a => a.email)).size;
+        resumo.textContent = `${plural(linhas.length, 'entrada', 'entradas')} de ${plural(pessoas, 'pessoa', 'pessoas')} com estes filtros.`;
+        baixarBotao.disabled = !linhas.length;
+        resultado.replaceChildren(linhas.length ? tabela([
+            ['Pessoa', a => a.nome ? [a.nome, h('small', {}, a.email)] : a.email],
+            ['Perfil', a => a.perfil],
+            ['Entrou em', a => a.data.slice(0, 16)]
+        ], linhas.slice(0, mostradas)) : h('p', { class: 'vazio' }, 'Nenhuma entrada com estes filtros.'));
+        if (linhas.length > mostradas) {
+            resultado.append(h('button', { type: 'button', class: 'mais', aoclick: () => { mostradas += POR_VEZ; preencher(); } },
+                `Mostrar mais (${linhas.length - mostradas})`));
+        }
+    };
+    const filtrar = campo => valor => { filtrosAcesso[campo] = valor; mostradas = POR_VEZ; preencher(); };
+    const emails = [...new Set(dados.acessos.map(a => a.email))].sort();
+    preencher();
+    return [
+        cabeca('h1', 'Histórico de acesso', 'Quem entrou no painel e quando. Cada entrada com código conta uma vez.', baixarBotao),
+        h('div', { class: 'filtros' }, campoDia('De', filtrosAcesso.de, filtrar('de')), campoDia('Até', filtrosAcesso.ate, filtrar('ate')),
+            campoLista('Pessoa', filtrosAcesso.email, [['', 'Todas'], ...emails.map(e => [e, e])], filtrar('email'))),
         resumo, resultado
     ];
 }
@@ -555,7 +597,7 @@ function telaAdmin() {
     const email = h('input', { type: 'email', required: true, maxlength: '200', autocomplete: 'off' });
 
     return [h('div', { class: 'estreito' },
-        cabeca('h1', 'Administração', `Só entram nesta tela e no histórico: ${administradores.join(' e ')}.`),
+        cabeca('h1', 'Administração', `Só entram nesta tela e nos históricos: ${administradores.join(' e ')}.`),
         h('section', { class: 'bloco' }, h('h2', {}, 'Vagas'),
             h('form', { aosubmit: evento => {
                 evento.preventDefault();
@@ -656,6 +698,8 @@ const COLUNAS_HISTORICO = [
     ['Data da decisão', 'data', 20], ['Decisão', 'decisao', 14], ['Decidida por', 'por', 36], ['Nome completo', 'nome', 36],
     ['Tipo', 'tipo', 26], ['UF', 'uf', 6], ['Situação hoje', 'hoje', 22], ['Motivo', 'motivo', 40], ['Protocolo', 'protocolo', 17]
 ];
+
+const COLUNAS_ACESSOS = [['Entrou em', 'data', 20], ['Nome', 'nome', 36], ['E-mail', 'email', 36], ['Perfil', 'perfil', 16]];
 
 /** Colunas: [título, valor, largura]. Tudo entra como texto, exceto números. */
 async function baixar(arquivo, folha, colunas, linhas) {
