@@ -33,6 +33,7 @@ const POR_VEZ = 100;
 let sessao = lerSessao();
 let dados = null;
 let aba = 'analise';
+let ufAnalise = '';
 let filtros = { tipo: '', uf: '', situacao: '', busca: '' };
 let filtrosHistorico = { de: '', ate: '', decisao: '', por: '' };
 let tipoGrafico = '';
@@ -262,21 +263,30 @@ function aprovar(i) {
     mudar('decidir', { protocolo: i.protocolo, situacao: APROVADA }, `Inscrição aprovada: ${i.nome}.`);
 }
 
-/** Pendentes por UF e, em cada UF, por tipo. Quem não informou a UF fica no fim. */
+/** Uma aba por UF com pendentes e, em cada uma, os tipos. Quem não informou a UF fica na última. */
 function telaAnalise() {
     const pendentes = dados.inscricoes.filter(i => i.situacao === ANALISE)
         .sort((a, b) => ordemData(a).localeCompare(ordemData(b)));
     const ufDe = i => UFS.includes(i.uf) ? i.uf : 'Sem UF';
+    const ufs = [...UFS, 'Sem UF'].filter(uf => pendentes.some(i => ufDe(i) === uf));
+    // Depois da última decisão de uma UF, a aba dela some e a primeira é aberta.
+    if (!ufs.includes(ufAnalise)) ufAnalise = ufs[0];
+    const daUf = pendentes.filter(i => ufDe(i) === ufAnalise);
     // As vagas de municipais e de outros são do país todo: a explicação aparece uma vez só.
     const nacionais = ['municipal', 'nenhum'].filter(tipo => pendentes.some(i => i.tipo === tipo));
     return [
         cabeca('h1', 'Em análise', pendentes.length ? `${plural(pendentes.length, 'inscrição espera', 'inscrições esperam')} uma decisão. Clique no nome para ver os dados.` : 'Nenhuma inscrição espera decisão.'),
         nacionais.length ? h('div', { class: 'nota' }, nacionais.map(tipo => h('p', {}, h('strong', {}, `${TIPOS[tipo]}: `), explicarVagas(tipo)))) : null,
-        ...[...UFS, 'Sem UF'].map(uf => {
-            const daUf = pendentes.filter(i => ufDe(i) === uf);
-            return daUf.length ? h('section', { class: 'bloco' }, h('h2', { class: 'uf-analise' }, `${uf} (${daUf.length})`),
-                Object.keys(TIPOS).map(tipo => grupoAnalise(tipo, daUf.filter(i => i.tipo === tipo)))) : null;
-        })
+        ufs.length ? h('nav', { class: 'ufs', 'aria-label': 'UFs com inscrições em análise' }, ufs.map(uf => {
+            const quantas = pendentes.filter(i => ufDe(i) === uf).length;
+            const botao = h('button', {
+                type: 'button', 'aria-label': `${uf}: ${quantas} em análise`,
+                aoclick: () => { ufAnalise = uf; desenhar(); document.querySelector('.ufs [aria-current]').focus(); }
+            }, uf, h('span', { class: 'conta' }, String(quantas)));
+            if (uf === ufAnalise) botao.setAttribute('aria-current', 'true');
+            return botao;
+        })) : null,
+        ...Object.keys(TIPOS).map(tipo => grupoAnalise(tipo, daUf.filter(i => i.tipo === tipo)))
     ].filter(Boolean);
 }
 
@@ -291,7 +301,7 @@ function grupoAnalise(tipo, linhas) {
     if (!linhas.length) return null;
     const { ocupadas, limite } = vagasDe(linhas[0]);
     return h('div', { class: 'grupo' },
-        h('h3', {}, `${TIPOS[tipo]} (${linhas.length})`),
+        h('h2', {}, `${TIPOS[tipo]} (${linhas.length})`),
         tipo === 'estadual' ? h('p', { class: 'ajuda' }, `${ocupadas} de ${limite} vagas da UF ocupadas. A aprovação aqui vale mesmo acima do limite.`) : null,
         tabela([
             ['Nome', botaoNome],
