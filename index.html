@@ -8,10 +8,10 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Sans:wght@400;600;800&display=swap">
-    <link rel="stylesheet" href="style.css?v=2">
-    <script src="config.js?v=2" defer></script>
-    <script src="municipios.js?v=2" defer></script>
-    <script src="script.js?v=2" defer></script>
+    <link rel="stylesheet" href="style.css?v=3">
+    <script src="config.js?v=3" defer></script>
+    <script src="municipios.js?v=3" defer></script>
+    <script src="script.js?v=3" defer></script>
 </head>
 <body>
 
@@ -107,9 +107,15 @@
                             <input id="outra-funcao" maxlength="100">
                         </div>
                     </div>
-                    <div class="campo" data-tipo="nenhum" hidden>
-                        <label for="trabalho">Onde você trabalha?</label>
-                        <input id="trabalho" autocomplete="organization" maxlength="150">
+                    <div class="dupla" data-tipo="nenhum" hidden>
+                        <div class="campo">
+                            <label for="trabalho">Onde você trabalha?</label>
+                            <input id="trabalho" autocomplete="organization" maxlength="150">
+                        </div>
+                        <div class="campo">
+                            <label for="uf-trabalho">Em qual estado?</label>
+                            <select id="uf-trabalho"></select>
+                        </div>
                     </div>
                 </fieldset>
 

@@ -74,6 +74,7 @@ const REGRAS = {
     funcao: v => v || !noConselho() ? '' : 'Escolha a função.',
     'outra-funcao': v => v.length > 1 || !outraFuncao() ? '' : 'Escreva a sua função.',
     trabalho: v => v.length > 1 || tipoEscolhido() !== 'nenhum' ? '' : 'Informe onde você trabalha.',
+    'uf-trabalho': v => v || tipoEscolhido() !== 'nenhum' ? '' : 'Escolha o estado.',
     'municipio-estadual': v => v || tipoEscolhido() !== 'estadual' ? '' : 'Escolha o município.',
     nascimento: v => nascimentoValido(v) ? '' : 'Informe uma data de nascimento válida.',
     sexo: v => v ? '' : 'Escolha uma das opções.',
@@ -314,7 +315,7 @@ function lerDados() {
         telefone: digitos(el('telefone').value),
         tipo,
         conselho: tipo === 'estadual' ? el('conselho').value : '',
-        uf: tipo === 'municipal' ? el('uf').value : '',
+        uf: tipo === 'municipal' ? el('uf').value : tipo === 'nenhum' ? el('uf-trabalho').value : '',
         municipio: tipo === 'municipal' ? el('municipio').value : '',
         funcao: !noConselho() ? '' : outraFuncao() ? el('outra-funcao').value.trim() : el('funcao').value,
         trabalho: tipo === 'nenhum' ? el('trabalho').value.trim() : '',
@@ -325,7 +326,7 @@ function lerDados() {
 }
 
 function descreverVinculo(d) {
-    if (d.tipo === 'nenhum') return [['Local de trabalho', d.trabalho]];
+    if (d.tipo === 'nenhum') return [['Local de trabalho', `${d.trabalho} (${d.uf})`]];
     const linhas = [];
     const conselho = d.tipo === 'estadual'
         ? nomeConselho(d.conselho)
@@ -503,6 +504,7 @@ el('codigo').addEventListener('input', () => { el('codigo').value = digitos(el('
 preencherLista(el('conselho'), 'Selecione o conselho', Object.keys(ESTADOS).map(uf => [uf, nomeConselho(uf)]));
 preencherLista(el('uf'), 'Selecione o estado',
     Object.keys(ESTADOS).filter(uf => MUNICIPIOS[uf]).map(uf => [uf, ESTADOS[uf][0]]));
+preencherLista(el('uf-trabalho'), 'Selecione o estado', Object.keys(ESTADOS).map(uf => [uf, ESTADOS[uf][0]]));
 atualizarMunicipios();
 
 el('uf').addEventListener('change', atualizarMunicipios);
