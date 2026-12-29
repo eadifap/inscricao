@@ -75,6 +75,8 @@ const REGRAS = {
     'outra-funcao': v => v.length > 1 || !outraFuncao() ? '' : 'Escreva a sua função.',
     trabalho: v => v.length > 1 || tipoEscolhido() !== 'nenhum' ? '' : 'Informe onde você trabalha.',
     'uf-trabalho': v => v || tipoEscolhido() !== 'nenhum' ? '' : 'Escolha o estado.',
+    'municipio-trabalho': v => v || tipoEscolhido() !== 'nenhum' ? '' : 'Escolha o município.',
+    'funcao-trabalho': v => v.length > 1 || tipoEscolhido() !== 'nenhum' ? '' : 'Informe a sua função.',
     'municipio-estadual': v => v || tipoEscolhido() !== 'estadual' ? '' : 'Escolha o município.',
     nascimento: v => nascimentoValido(v) ? '' : 'Informe uma data de nascimento válida.',
     sexo: v => v ? '' : 'Escolha uma das opções.',
@@ -197,15 +199,13 @@ function prepararMunicipioEstadual() {
     el('bloco-municipio-estadual').hidden = dados.tipo !== 'estadual';
     if (lista.dataset.uf === dados.conselho) return;
     lista.dataset.uf = dados.conselho;
-    const nomes = dados.conselho === 'DF' ? ['Brasília'] : MUNICIPIOS[dados.conselho] || [];
-    preencherLista(lista, 'Selecione o município', nomes.map(nome => [nome, nome]));
+    listarMunicipios('municipio-estadual', dados.conselho);
 }
 
-function atualizarMunicipios() {
-    const uf = el('uf').value;
-    preencherLista(el('municipio'), uf ? 'Selecione o município' : 'Escolha antes o estado',
-        (MUNICIPIOS[uf] || []).map(nome => [nome, nome]));
-    el('municipio').disabled = !uf;
+function listarMunicipios(id, uf) {
+    const nomes = uf === 'DF' ? ['Brasília'] : MUNICIPIOS[uf] || [];
+    preencherLista(el(id), uf ? 'Selecione o município' : 'Escolha antes o estado', nomes.map(nome => [nome, nome]));
+    el(id).disabled = !uf;
 }
 
 // ==========================================
@@ -315,7 +315,7 @@ function lerDados() {
         telefone: digitos(el('telefone').value),
         tipo,
         conselho: tipo === 'estadual' ? el('conselho').value : '',
-        uf: tipo === 'municipal' ? el('uf').value : tipo === 'nenhum' ? el('uf-trabalho').value : '',
+        uf: tipo === 'municipal' ? el('uf').value : '',
         municipio: tipo === 'municipal' ? el('municipio').value : '',
         funcao: !noConselho() ? '' : outraFuncao() ? el('outra-funcao').value.trim() : el('funcao').value,
         trabalho: tipo === 'nenhum' ? el('trabalho').value.trim() : '',
@@ -326,13 +326,13 @@ function lerDados() {
 }
 
 function descreverVinculo(d) {
-    if (d.tipo === 'nenhum') return [['Local de trabalho', `${d.trabalho} (${d.uf})`]];
+    if (d.tipo === 'nenhum') return [['Local de trabalho', `${d.trabalho}, ${d.municipio} (${d.uf})`], ['Função', d.funcao]];
     const linhas = [];
     const conselho = d.tipo === 'estadual'
         ? nomeConselho(d.conselho)
         : `Conselho Municipal de Educação, ${d.municipio} (${d.uf})`;
     linhas.push(['Conselho', conselho]);
-    if (d.tipo === 'estadual') linhas.push(['Município', el('municipio-estadual').value]);
+    if (d.tipo === 'estadual') linhas.push(['Município', d.municipio]);
     linhas.push(['Função', d.funcao]);
     return linhas;
 }
@@ -463,11 +463,18 @@ el('etapa-cadastro').addEventListener('submit', evento => {
         etnia: el('etnia').value
     };
     if (dados.tipo === 'estadual') cadastro.municipio = el('municipio-estadual').value;
+    if (dados.tipo === 'nenhum') {
+        cadastro.uf = el('uf-trabalho').value;
+        cadastro.municipio = el('municipio-trabalho').value;
+        cadastro.funcao = el('funcao-trabalho').value.trim();
+    }
+    // O recibo da tela final também mostra estes dados.
+    dados = { ...dados, ...cadastro };
     executar('Enviando seus dados...', async () => {
         let resposta;
         try {
             resposta = await chamarApi({
-                acao: 'concluir', dados: { ...dados, ...cadastro }, codigo: codigoConfirmado
+                acao: 'concluir', dados, codigo: codigoConfirmado
             });
         } catch (erro) {
             if (erro.codigoExpirado) {
@@ -505,9 +512,12 @@ preencherLista(el('conselho'), 'Selecione o conselho', Object.keys(ESTADOS).map(
 preencherLista(el('uf'), 'Selecione o estado',
     Object.keys(ESTADOS).filter(uf => MUNICIPIOS[uf]).map(uf => [uf, ESTADOS[uf][0]]));
 preencherLista(el('uf-trabalho'), 'Selecione o estado', Object.keys(ESTADOS).map(uf => [uf, ESTADOS[uf][0]]));
-atualizarMunicipios();
+[['uf', 'municipio'], ['uf-trabalho', 'municipio-trabalho']].forEach(([uf, municipio]) => {
+    const listar = () => listarMunicipios(municipio, el(uf).value);
+    el(uf).addEventListener('change', listar);
+    listar();
+});
 
-el('uf').addEventListener('change', atualizarMunicipios);
 el('funcao').addEventListener('change', atualizarFuncao);
 atualizarFuncao();
 document.querySelectorAll('input[name=tipo]').forEach(opcao => opcao.addEventListener('change', atualizarTipo));

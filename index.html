@@ -11,7 +11,7 @@
     <link rel="stylesheet" href="style.css?v=3">
     <script src="config.js?v=3" defer></script>
     <script src="municipios.js?v=3" defer></script>
-    <script src="script.js?v=3" defer></script>
+    <script src="script.js?v=4" defer></script>
 </head>
 <body>
 
@@ -107,15 +107,9 @@
                             <input id="outra-funcao" maxlength="100">
                         </div>
                     </div>
-                    <div class="dupla" data-tipo="nenhum" hidden>
-                        <div class="campo">
-                            <label for="trabalho">Onde você trabalha?</label>
-                            <input id="trabalho" autocomplete="organization" maxlength="150">
-                        </div>
-                        <div class="campo">
-                            <label for="uf-trabalho">Em qual estado?</label>
-                            <select id="uf-trabalho"></select>
-                        </div>
+                    <div class="campo" data-tipo="nenhum" hidden>
+                        <label for="trabalho">Onde você trabalha?</label>
+                        <input id="trabalho" autocomplete="organization" maxlength="150">
                     </div>
                 </fieldset>
 
@@ -165,6 +159,22 @@
                 <div class="campo" id="bloco-municipio-estadual" hidden>
                     <label for="municipio-estadual">Município</label>
                     <select id="municipio-estadual"></select>
+                </div>
+                <div data-tipo="nenhum" hidden>
+                    <div class="dupla">
+                        <div class="campo">
+                            <label for="uf-trabalho">Estado onde você trabalha</label>
+                            <select id="uf-trabalho"></select>
+                        </div>
+                        <div class="campo">
+                            <label for="municipio-trabalho">Município onde você trabalha</label>
+                            <select id="municipio-trabalho"></select>
+                        </div>
+                    </div>
+                    <div class="campo">
+                        <label for="funcao-trabalho">Sua função no trabalho</label>
+                        <input id="funcao-trabalho" autocomplete="organization-title" maxlength="100">
+                    </div>
                 </div>
                 <div class="campo">
                     <label for="nascimento">Data de nascimento</label>
