@@ -35,6 +35,7 @@ let dados = null;
 let aba = 'analise';
 let ufAnalise = '';
 let situacaoAnalise = ANALISE;
+let tipoAnalise = '';
 let filtros = { tipo: '', uf: '', busca: '' };
 let filtrosHistorico = { de: '', ate: '', decisao: '', por: '' };
 let tipoGrafico = '';
@@ -229,6 +230,9 @@ function desenhar() {
         return botao;
     }));
     el('conteudo').replaceChildren(...{ analise: telaAnalise, lista: telaLista, uf: telaUf, historico: telaHistorico, admin: telaAdmin }[aba]());
+    // No celular, as UFs ficam em uma linha que desliza: a aba aberta precisa aparecer.
+    const aberta = document.querySelector('.ufs [aria-current]');
+    if (aberta) aberta.parentNode.scrollLeft = aberta.offsetLeft - aberta.parentNode.offsetLeft - 16;
 }
 
 function cabeca(nivel, titulo, texto, acao) {
@@ -284,30 +288,32 @@ function abasUf(ufs, inscricoes, atual, aoEscolher) {
 /** Situações da ficha. Quem já foi cadastrado no Moodle fica na tela Usuários Moodle. */
 const TITULOS = { [ANALISE]: 'Em análise', [APROVADA]: 'Aprovadas', [RECUSADA]: 'Recusadas' };
 
-function filtroSituacao() {
-    return h('div', { class: 'situacoes', role: 'group', 'aria-label': 'Situação' }, Object.keys(TITULOS).map(situacao => {
-        const quantas = dados.inscricoes.filter(i => i.situacao === situacao).length;
-        return h('button', {
-            type: 'button', 'aria-pressed': String(situacao === situacaoAnalise),
-            aoclick: () => { situacaoAnalise = situacao; desenhar(); document.querySelector('.situacoes [aria-pressed=true]').focus(); }
-        }, h('span', { class: 'situacao', cor: CORES[situacao] }, TITULOS[situacao]), h('span', { class: 'conta' }, String(quantas)));
-    }));
+/** Filtro em botões, com a quantidade de cada opção. Cada opção: [valor, texto, cor]. */
+function filtroBotoes(titulo, opcoes, atual, contar, aoEscolher) {
+    return h('div', { class: 'opcoes', role: 'group', 'aria-label': titulo }, h('span', { class: 'rotulo' }, titulo), opcoes.map(([valor, texto, cor]) =>
+        h('button', {
+            type: 'button', 'aria-pressed': String(valor === atual),
+            aoclick: () => { aoEscolher(valor); mostradas = POR_VEZ; desenhar(); document.querySelector(`.opcoes[aria-label=${titulo}] [aria-pressed=true]`).focus(); }
+        }, cor ? h('span', { class: 'situacao', cor }, texto) : texto, h('span', { class: 'conta' }, String(contar(valor))))));
 }
+
+const doTipo = (i, tipo) => !tipo || i.tipo === tipo;
 
 function resumoSituacao(quantas) {
     const mudar = administra() ? 'Para mudar uma decisão, clique no nome.' : 'Clique no nome para ver os dados.';
+    const deste = tipoAnalise ? ' deste tipo' : '';
     if (situacaoAnalise === ANALISE) {
-        return quantas ? `${plural(quantas, 'inscrição espera', 'inscrições esperam')} uma decisão. Clique no nome para ver os dados.` : 'Nenhuma inscrição espera decisão.';
+        return quantas ? `${plural(quantas, 'inscrição espera', 'inscrições esperam')} uma decisão. Clique no nome para ver os dados.` : `Nenhuma inscrição${deste} espera decisão.`;
     }
-    if (!quantas) return `Nenhuma inscrição ${situacaoAnalise.toLowerCase()}.`;
+    if (!quantas) return `Nenhuma inscrição${deste} ${situacaoAnalise.toLowerCase()}.`;
     return situacaoAnalise === APROVADA
         ? `${plural(quantas, 'inscrição aprovada aguarda', 'inscrições aprovadas aguardam')} o cadastro no Moodle. ${mudar}`
         : `${plural(quantas, 'inscrição recusada', 'inscrições recusadas')}. ${mudar}`;
 }
 
-/** Primeiro a situação, depois uma aba por UF e, em cada uma, os tipos. */
+/** Primeiro o tipo e a situação, depois uma aba por UF. */
 function telaAnalise() {
-    const daSituacao = dados.inscricoes.filter(i => i.situacao === situacaoAnalise)
+    const daSituacao = dados.inscricoes.filter(i => i.situacao === situacaoAnalise && doTipo(i, tipoAnalise))
         .sort((a, b) => ordemData(a).localeCompare(ordemData(b)));
     const ufs = ufsDe(daSituacao);
     // Depois da última decisão de uma UF, a aba dela some e a primeira é aberta.
@@ -319,7 +325,10 @@ function telaAnalise() {
         cabeca('h1', TITULOS[situacaoAnalise], resumoSituacao(daSituacao.length), daSituacao.length
             ? h('button', { type: 'button', aoclick: () => baixarLista('inscricoes', TITULOS[situacaoAnalise], daSituacao) }, `Baixar ${plural(daSituacao.length, 'linha', 'linhas')} em Excel`)
             : null),
-        filtroSituacao(),
+        filtroBotoes('Tipo', opcoesTipo, tipoAnalise,
+            tipo => dados.inscricoes.filter(i => i.situacao === situacaoAnalise && doTipo(i, tipo)).length, tipo => { tipoAnalise = tipo; }),
+        filtroBotoes('Situação', Object.entries(TITULOS).map(([situacao, texto]) => [situacao, texto, CORES[situacao]]), situacaoAnalise,
+            situacao => dados.inscricoes.filter(i => i.situacao === situacao && doTipo(i, tipoAnalise)).length, situacao => { situacaoAnalise = situacao; }),
         ufs.length ? abasUf(ufs, daSituacao, ufAnalise, uf => { ufAnalise = uf; }) : null,
         nacionais.length ? h('div', { class: 'nota' }, nacionais.map(tipo => h('p', {}, h('strong', {}, `${TIPOS[tipo]}: `), explicarVagas(tipo)))) : null,
         ...Object.keys(TIPOS).map(tipo => grupoAnalise(tipo, daUf.filter(i => i.tipo === tipo)))
@@ -360,14 +369,15 @@ function filtradas() {
     const busca = semAcento(filtros.busca.trim());
     const numeros = busca.replace(/\D/g, '');
     return dados.inscricoes
-        .filter(i => i.situacao === NO_MOODLE && (!filtros.tipo || i.tipo === filtros.tipo) && (!filtros.uf || ufDe(i) === filtros.uf) &&
+        .filter(i => i.situacao === NO_MOODLE && doTipo(i, filtros.tipo) && (!filtros.uf || ufDe(i) === filtros.uf) &&
             (!busca || semAcento([i.nome, i.email, i.municipio, i.protocolo].join(' ')).includes(busca) ||
                 (numeros.length > 2 && i.cpf.replace(/\D/g, '').includes(numeros))))
         .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
 }
 
 function telaLista() {
-    const usuarios = dados.inscricoes.filter(i => i.situacao === NO_MOODLE);
+    const noMoodle = tipo => dados.inscricoes.filter(i => i.situacao === NO_MOODLE && doTipo(i, tipo));
+    const usuarios = noMoodle(filtros.tipo);
     const ufs = ['', ...ufsDe(usuarios)];
     if (!ufs.includes(filtros.uf)) filtros.uf = '';
     const resultado = h('div', {});
@@ -391,9 +401,9 @@ function telaLista() {
     preencher();
     return [
         cabeca('h1', 'Usuários Moodle', 'Pessoas já cadastradas no Moodle. O arquivo do Excel traz a aba aberta, com os filtros usados.', baixar),
+        filtroBotoes('Tipo', opcoesTipo, filtros.tipo, tipo => noMoodle(tipo).length, tipo => { filtros.tipo = tipo; }),
         abasUf(ufs, usuarios, filtros.uf, uf => { filtros.uf = uf; }),
         h('div', { class: 'filtros' },
-            campoLista('Tipo', filtros.tipo, opcoesTipo, filtrar('tipo')),
             h('label', { class: 'larga' }, 'Nome, e-mail, CPF, município ou protocolo',
                 h('input', { type: 'search', value: filtros.busca, aoinput: e => filtrar('busca')(e.target.value) }))),
         resultado
