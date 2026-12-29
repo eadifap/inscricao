@@ -280,6 +280,17 @@ function abasUf(ufs, inscricoes, atual, aoEscolher) {
     }));
 }
 
+/** Primeiro filtro das duas telas: as abas de UF mostram só a situação escolhida. */
+function filtroSituacao(atual, aoEscolher) {
+    return h('div', { class: 'situacoes', role: 'group', 'aria-label': 'Situação' }, ['', ANALISE, APROVADA, NO_MOODLE, RECUSADA].map(situacao => {
+        const quantas = dados.inscricoes.filter(i => !situacao || i.situacao === situacao).length;
+        return h('button', {
+            type: 'button', 'aria-pressed': String(situacao === atual),
+            aoclick: () => { aoEscolher(situacao); mostradas = POR_VEZ; desenhar(); document.querySelector('.situacoes [aria-pressed=true]').focus(); }
+        }, situacao ? h('span', { class: 'situacao', cor: CORES[situacao] }, situacao) : 'Todas', h('span', { class: 'conta' }, String(quantas)));
+    }));
+}
+
 /** Uma aba por UF com pendentes e, em cada uma, os tipos. */
 function telaAnalise() {
     const pendentes = dados.inscricoes.filter(i => i.situacao === ANALISE)
@@ -288,12 +299,18 @@ function telaAnalise() {
     // Depois da última decisão de uma UF, a aba dela some e a primeira é aberta.
     if (!ufs.includes(ufAnalise)) ufAnalise = ufs[0];
     const daUf = pendentes.filter(i => ufDe(i) === ufAnalise);
-    // As vagas de municipais e de outros são do país todo: a explicação aparece uma vez só.
-    const nacionais = ['municipal', 'nenhum'].filter(tipo => pendentes.some(i => i.tipo === tipo));
+    // As vagas de municipais e de outros são do país todo, não da UF.
+    const nacionais = ['municipal', 'nenhum'].filter(tipo => daUf.some(i => i.tipo === tipo));
     return [
         cabeca('h1', 'Em análise', pendentes.length ? `${plural(pendentes.length, 'inscrição espera', 'inscrições esperam')} uma decisão. Clique no nome para ver os dados.` : 'Nenhuma inscrição espera decisão.'),
-        nacionais.length ? h('div', { class: 'nota' }, nacionais.map(tipo => h('p', {}, h('strong', {}, `${TIPOS[tipo]}: `), explicarVagas(tipo)))) : null,
+        // Esta tela só decide pendentes: outra situação abre a lista de inscrições.
+        filtroSituacao(ANALISE, situacao => {
+            if (situacao === ANALISE) return;
+            aba = 'lista';
+            Object.assign(filtros, { situacao, uf: ufAnalise || '', tipo: '', busca: '' });
+        }),
         ufs.length ? abasUf(ufs, pendentes, ufAnalise, uf => { ufAnalise = uf; }) : null,
+        nacionais.length ? h('div', { class: 'nota' }, nacionais.map(tipo => h('p', {}, h('strong', {}, `${TIPOS[tipo]}: `), explicarVagas(tipo)))) : null,
         ...Object.keys(TIPOS).map(tipo => grupoAnalise(tipo, daUf.filter(i => i.tipo === tipo)))
     ].filter(Boolean);
 }
@@ -339,7 +356,8 @@ function filtradas() {
 }
 
 function telaLista() {
-    const ufs = ['', ...ufsDe(dados.inscricoes)];
+    const daSituacao = dados.inscricoes.filter(i => !filtros.situacao || i.situacao === filtros.situacao);
+    const ufs = ['', ...ufsDe(daSituacao)];
     if (!ufs.includes(filtros.uf)) filtros.uf = '';
     const resultado = h('div', {});
     const baixar = h('button', { type: 'button', aoclick: () => baixarLista() }, 'Baixar em Excel');
@@ -363,9 +381,9 @@ function telaLista() {
     preencher();
     return [
         cabeca('h1', 'Inscrições', 'Alunos que já estão no Moodle e inscrições feitas pela ficha. O arquivo do Excel traz a aba aberta, com os filtros usados.', baixar),
-        abasUf(ufs, dados.inscricoes, filtros.uf, uf => { filtros.uf = uf; }),
+        filtroSituacao(filtros.situacao, situacao => { filtros.situacao = situacao; }),
+        abasUf(ufs, daSituacao, filtros.uf, uf => { filtros.uf = uf; }),
         h('div', { class: 'filtros' },
-            campoLista('Situação', filtros.situacao, [['', 'Todas'], ...Object.keys(CORES).map(s => [s, s])], filtrar('situacao')),
             campoLista('Tipo', filtros.tipo, opcoesTipo, filtrar('tipo')),
             h('label', { class: 'larga' }, 'Nome, e-mail, CPF, município ou protocolo',
                 h('input', { type: 'search', value: filtros.busca, aoinput: e => filtrar('busca')(e.target.value) }))),

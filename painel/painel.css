@@ -64,6 +64,10 @@ button.nome { min-height:0; padding:0; border:0; border-radius:3px; background:n
 .cabeca { display:flex; flex-wrap:wrap; align-items:end; gap:12px 24px; margin-bottom:16px; }
 .cabeca > div:first-child { flex:1 1 320px; }
 .bloco { margin-top:40px; }
+.situacoes { display:flex; flex-wrap:wrap; gap:8px; margin-top:20px; }
+.situacoes button { min-height:44px; padding:8px 14px; border:1px solid var(--linha); border-radius:22px; background:white; color:var(--tinta); font-weight:600; }
+.situacoes button[aria-pressed=true] { border-color:var(--azul); background:var(--fundo); box-shadow:inset 0 0 0 1px var(--azul); }
+.situacoes .conta { background:var(--linha); color:var(--tinta); }
 .ufs { display:flex; flex-wrap:wrap; gap:6px; margin-top:24px; border-bottom:2px solid var(--azul); }
 .ufs button { min-height:44px; padding:8px 14px; border:1px solid var(--linha); border-bottom:0; border-radius:8px 8px 0 0; background:var(--fundo); color:var(--tinta); font-weight:600; }
 .ufs button[aria-current] { border-color:var(--azul); background:var(--azul); color:white; }
