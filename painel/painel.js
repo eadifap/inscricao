@@ -501,15 +501,18 @@ function telaAdmin() {
                 ajuste('c-nenhum', 'Outros: total de vagas', `Ocupadas: ${usadas('nenhum')}. Com 0, ninguém pode ser aprovado.`, numero('nenhum')),
                 h('button', { class: 'principal' }, 'Salvar'))),
         h('section', { class: 'bloco' }, cabeca('h2', 'Quem pode entrar no painel',
-            'A equipe aprova e recusa inscrições, vê as listas e baixa os arquivos. Não muda vagas nem acessos.'),
+            'A equipe aprova e recusa inscrições, vê as listas e baixa os arquivos. Não muda vagas nem acessos. Ao receber o acesso, a pessoa recebe um e-mail com as instruções para entrar.'),
             h('form', { class: 'nova-pessoa', aosubmit: evento => {
                 evento.preventDefault();
-                mudar('incluirPessoa', { nome: nome.value.trim(), email: email.value.trim().toLowerCase() }, 'Acesso liberado.');
+                mudar('incluirPessoa', { nome: nome.value.trim(), email: email.value.trim().toLowerCase() }, 'Acesso liberado. As instruções foram enviadas por e-mail.');
             } }, h('label', {}, 'Nome', nome), h('label', {}, 'E-mail', email), h('button', { class: 'principal' }, 'Dar acesso')),
             equipe.length ? tabela([
                 ['Nome', p => p.nome],
                 ['E-mail', p => p.email],
                 ['', p => h('div', { class: 'acoes' }, h('button', {
+                    type: 'button', class: 'simples', 'aria-label': `Reenviar as instruções de acesso para ${p.nome}`,
+                    aoclick: () => mudar('enviarInstrucoes', { email: p.email }, `Instruções enviadas para ${p.email}.`)
+                }, 'Reenviar instruções'), h('button', {
                     type: 'button', class: 'recusar', 'aria-label': `Retirar o acesso de ${p.nome}`,
                     aoclick: () => mudar('retirarPessoa', { email: p.email }, `${p.nome} não entra mais no painel.`)
                 }, 'Retirar acesso'))]
